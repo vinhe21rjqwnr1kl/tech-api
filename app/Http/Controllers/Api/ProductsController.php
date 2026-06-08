@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
 
 class ProductsController extends Controller
 {
@@ -14,7 +16,7 @@ class ProductsController extends Controller
   public function index()
     {
         try {
-            return Product::with(['category', 'brand'])->get();
+            return Product::with(['category', 'brand'])->orderBy('created_at', 'desc')->get();
         } catch (\Exception $e) {
             return response()->json([
                 'error' => $e->getMessage()
@@ -28,15 +30,21 @@ class ProductsController extends Controller
     public function store(Request $request)
     {
         //validate request
-        $request->validate([
+       $data = $request->validate([
             'name' => 'required|string',
             'description' => 'nullable|string',
             'price' => 'required|numeric',
             'category_id' => 'required|exists:categories,id',
             'brand_id' => 'required|exists:brands,id',
-            'img_url' => 'nullable|string|url',  //validate img_url
+            'img_url' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',  //validate img_url
 
         ]);
+         if ($request->hasFile('img_url')) {
+        $file = $request->file('img_url');
+        $path = $file->store('products', 'public');
+        $data['img_url'] = $path;
+    }
+
         //create a new product
 
         // $product = Product::create([
@@ -48,8 +56,7 @@ class ProductsController extends Controller
         //     'img_url' => $request->img_url,  //save img_url
         // ]);
 
-        $product = Product::create($request->all());
-
+           $product = Product::create($data);
         return response()->json($product, 201); //return created product with 201 status
     }
 
@@ -65,32 +72,40 @@ class ProductsController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, $id)
-    {
-        //validate request
-        $request->validate([
-            'name' => 'required|string',
-            'description' => 'nullable|string',
-            'price' => 'required|numeric',
-            'category_id' => 'required|exists:categories,id',
-            'brand_id' => 'required|exists:brands,id',
-            'img_url' => 'nullable|string|url',  //validate img_url
+  public function update(Request $request, $id)
+{
+    $data = $request->validate([
+        'name' => 'required|string',
+        'description' => 'nullable|string',
+        'price' => 'required|numeric',
+        'category_id' => 'required|exists:categories,id',
+        'brand_id' => 'required|exists:brands,id',
+        'img_url' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+    ]);
 
-        ]);
-        //update
-        $product = Product::findOrFail($id);
-        // $product->update([
-        //     'name' => $request->name,
-        //     'description' => $request->description,
-        //     'price' => $request->price,
-        //     'category_id' => $request->category_id,
-        //     'brand_id' => $request->brand_id,
-        //     'img_url' => $request->img_url,  //save img_url
-        // ]);
-        $product->update($request->all());
+    $product = Product::findOrFail($id);
 
-        return response()->json($product); //return update product
+    // ✅ nếu có ảnh mới
+    if ($request->hasFile('img_url')) {
+
+        // (OPTIONAL nhưng nên có) xoá ảnh cũ
+        if ($product->img_url) {
+            Storage::disk('public')->delete($product->img_url);
+        }
+
+        $file = $request->file('img_url');
+        $path = $file->store('products', 'public');
+
+        $data['img_url'] = $path;
     }
+
+    $product->update($data);
+
+    // 🔥 reload lại data mới nhất
+    $product->refresh();
+
+    return response()->json($product);
+}
 
     /**
      * Remove the specified resource from storage.
