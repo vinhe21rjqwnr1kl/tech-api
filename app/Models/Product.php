@@ -14,4 +14,10 @@ class Product extends Model
        public function brand(){
         return $this->belongsTo(Brand::class);
     }
+    protected $appends = ['image_url'];
+
+public function getImageUrlAttribute()
+{
+    return asset('storage/' . $this->img_url);
+}
 }
