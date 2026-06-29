@@ -16,7 +16,7 @@ return new class extends Migration
                $table->string('name');
              $table->string('img_url');
              $table->string('description')->nullable();
-             $table->decimal('price', 10, 2);
+             $table->decimal('price', 15, 0);             
              $table->foreignId('category_id')->constrained()->restrictOnDelete();;
              $table->foreignId('brand_id')->constrained()->restrictOnDelete();;
         });

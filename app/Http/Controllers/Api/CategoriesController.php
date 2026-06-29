@@ -14,7 +14,7 @@ class CategoriesController extends Controller
    
     public function index()
     {
-        return Category::all();
+    return Category::withCount('products')->get();
     }
 
     /**
